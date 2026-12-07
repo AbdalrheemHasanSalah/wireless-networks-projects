@@ -52,3 +52,9 @@ still wins at 1200 devices and ties at 2000.
 * Best-server association / handover in the rate tables (needs a new Sionna RT run).
 * More iterations (≥ 10) for tighter confidence intervals; one 2000-device run takes ~7 min per core.
 * Re-run Sionna RT with more rays or diffuse reflection to check whether the no-path cells disappear.
+
+## December 2026: SAGE extension
+- Twin-guided channel planning on the An-Najah campus (outage 13.1 % → 9.0 %).
+- Secrecy-outage probability per user position, with and without artificial noise; three new rate-table columns.
+- New `SAGE` policy in `SampleEdgeOrchestrator.java`, AN-aware download rate in `SionnaNetworkModel.java`, `-Dsionna.tableSuffix` in `SampleScenarioFactory.java`.
+- New report section "SAGE: Secrecy-Aware, Twin-Guided Edge Offloading", new figures in `results/sage/`, raw logs in `results/raw_edgecloudsim_logs_sage.zip`.

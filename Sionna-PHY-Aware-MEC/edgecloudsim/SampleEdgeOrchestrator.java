@@ -218,6 +218,54 @@ public class SampleEdgeOrchestrator extends EdgeOrchestrator {
         return edgeHasCapacity ? SimSettings.GENERIC_EDGE_DEVICE_ID : SimSettings.CLOUD_DATACENTER_ID;
     }
 
+    // ------------------------------------------------------------------ SAGE + security accounting
+    /** Health tasks carry sensitive data: their downlink must be confidential. */
+    private static final int SENSITIVE_APP = 1;               // HEALTH_APP in applications.xml
+    private static final double SOP_MAX = 0.1;                // tolerated secrecy-outage probability
+    private static final java.util.Map<String, long[]> SEC = new java.util.TreeMap<>();
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            for (java.util.Map.Entry<String, long[]> e : SEC.entrySet())
+                System.out.println("SECSTAT " + e.getKey() + " health=" + e.getValue()[0]
+                        + " healthEdge=" + e.getValue()[1] + " exposed=" + e.getValue()[2] + " anProtected=" + e.getValue()[3]);
+        }));
+    }
+
+    /** Counts sensitive tasks sent to the edge over a link whose secrecy outage exceeds SOP_MAX. */
+    private void accountSecurity(Task task, int decision) {
+        if (task.getTaskType() != SENSITIVE_APP) return;
+        if (!(SimManager.getInstance().getNetworkModel() instanceof SionnaNetworkModel)) return;
+        int n = SimManager.getInstance().getNumOfMobileDevice();
+        long[] c = SEC.computeIfAbsent("policy=" + policy + " devices=" + n, k -> new long[4]);
+        c[0]++;
+        if (decision != SimSettings.GENERIC_EDGE_DEVICE_ID) return;
+        c[1]++;
+        SionnaNetworkModel.RadioLink l = SionnaNetworkModel.getCurrentLink(task.getMobileDeviceId());
+        boolean an = SionnaNetworkModel.hasArtificialNoise(task);
+        if (an) c[3]++;
+        if ((an ? l.sopAn : l.sop) > SOP_MAX) c[2]++;
+    }
+
+    /**
+     * SAGE: PHY_AWARE plus a secrecy rule for sensitive (health) tasks, using the secrecy-outage
+     * probability computed on the ray-traced twin with random eavesdropper positions.
+     *  - secrecy outage <= 10 %: decide as PHY_AWARE;
+     *  - otherwise, if artificial-noise superposition brings it <= 10 %: switch AN on for this task
+     *    (lower DL rate, taken into account by the network model) and decide as PHY_AWARE;
+     *  - otherwise the task goes to the cloud over the wired backhaul.
+     */
+    private int sageDecision(Task task, double edgeUtilization) {
+        if (task.getTaskType() == SENSITIVE_APP
+                && SimManager.getInstance().getNetworkModel() instanceof SionnaNetworkModel) {
+            SionnaNetworkModel.RadioLink l = SionnaNetworkModel.getCurrentLink(task.getMobileDeviceId());
+            if (!l.outage && l.sop > SOP_MAX) {
+                if (l.sopAn <= SOP_MAX && l.factorDlAn > 0) SionnaNetworkModel.enableArtificialNoise(task);
+                else return SimSettings.CLOUD_DATACENTER_ID;
+            }
+        }
+        return phyAwareDecision(task, edgeUtilization);
+    }
+
     @Override
     public int getDeviceToOffload(Task task) {
         int result;
@@ -364,6 +412,13 @@ public class SampleEdgeOrchestrator extends EdgeOrchestrator {
         }
 
         // --------------------------------------------------
+        // Policy 6: SAGE (new) - Secrecy-Aware, twin-Guided Edge offloading
+        // --------------------------------------------------
+        else if (policy.equals("SAGE")) {
+            result = sageDecision(task, edgeUtilization);
+        }
+
+        // --------------------------------------------------
         // Policy 4: RANDOM (existing behavior preserved)
         // --------------------------------------------------
         else if (policy.equals("RANDOM")) {
@@ -381,6 +436,7 @@ public class SampleEdgeOrchestrator extends EdgeOrchestrator {
             return SimSettings.GENERIC_EDGE_DEVICE_ID;
         }
 
+        accountSecurity(task, result);
         return result;
     }
 

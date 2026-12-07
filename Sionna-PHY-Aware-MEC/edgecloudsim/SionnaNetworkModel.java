@@ -45,6 +45,9 @@ public class SionnaNetworkModel extends SampleNetworkModel {
 	public static final class RadioLink {
 		public final double sinrDlDb, sinrUlDb, factorDl, factorUl, blerUl, blerDl;
 		public final boolean outage;
+		/** Secrecy (SAGE extension, optional table columns): secrecy-outage probability of the
+		 *  downlink without / with artificial noise, and the DL rate factor when AN is on. */
+		public double sop = 0, sopAn = 0, factorDlAn = -1;
 		RadioLink(double sdl, double sul, double fdl, double ful, double bdl, double bul, boolean out) {
 			sinrDlDb = sdl; sinrUlDb = sul; factorDl = fdl; factorUl = ful; blerDl = bdl; blerUl = bul; outage = out;
 		}
@@ -71,11 +74,16 @@ public class SionnaNetworkModel extends SampleNetworkModel {
 				String[] c = line.split(",");
 				int ap = Integer.parseInt(c[0].trim());
 				if (ap < 0 || ap >= numAp) continue;
-				table.get(ap).add(new RadioLink(
+				RadioLink rl = new RadioLink(
 						Double.parseDouble(c[4]), Double.parseDouble(c[5]),
 						Double.parseDouble(c[12]), Double.parseDouble(c[13]),
 						Double.parseDouble(c[8]), Double.parseDouble(c[9]),
-						Integer.parseInt(c[14].trim()) == 1));
+						Integer.parseInt(c[14].trim()) == 1);
+				if (c.length >= 18) {               // secrecy columns written by twin_planning_security.py
+					rl.sop = Double.parseDouble(c[15]); rl.sopAn = Double.parseDouble(c[16]);
+					rl.factorDlAn = Double.parseDouble(c[17]);
+				}
+				table.get(ap).add(rl);
 			}
 		} catch (Exception e) {
 			SimLogger.printLine("Cannot read Sionna rate table " + file + ": " + e);
@@ -83,6 +91,11 @@ public class SionnaNetworkModel extends SampleNetworkModel {
 		}
 		SimLogger.printLine("Sionna rate table loaded: " + file + (CLOUD_VIA_RADIO ? " (cloud via radio)" : ""));
 	}
+
+	/** Tasks whose downlink is protected by artificial noise (chosen by the SAGE policy). */
+	private static final java.util.Set<Integer> AN_TASKS = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+	public static void enableArtificialNoise(Task t) { AN_TASKS.add(t.getCloudletId()); }
+	public static boolean hasArtificialNoise(Task t) { return AN_TASKS.contains(t.getCloudletId()); }
 
 	/** Deterministic position of a device inside the coverage area of its current AP. */
 	public static RadioLink getLink(int deviceId, int apId) {
@@ -120,7 +133,8 @@ public class SionnaNetworkModel extends SampleNetworkModel {
 		if (!manRelay && sourceDeviceId != SimSettings.CLOUD_DATACENTER_ID) {
 			RadioLink l = getCurrentLink(destDeviceId);
 			if (l.outage || l.factorDl <= 0) return 0;
-			if (delay > 0) delay = delay / l.factorDl;
+			double f = (hasArtificialNoise(task) && l.factorDlAn > 0) ? l.factorDlAn : l.factorDl;  // AN costs DL rate
+			if (delay > 0) delay = delay / f;
 		} else if (CLOUD_VIA_RADIO && sourceDeviceId == SimSettings.CLOUD_DATACENTER_ID) {
 			RadioLink l = getCurrentLink(destDeviceId);
 			if (l.outage || l.factorDl <= 0) return 0;

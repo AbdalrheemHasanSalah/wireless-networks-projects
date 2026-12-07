@@ -88,6 +88,36 @@ Other review notes
 * Devices stay on their EdgeCloudSim AP (no best-server association or handover), which also raises outage.
 
 
+## 🛡️ SAGE: secrecy-aware, twin-guided offloading (December 2026)
+
+The campus twin is reused for two more things, following the physical-layer-security line of WISLAB:
+
+1. **Twin-guided channel planning.** The per-AP path gains from Sionna RT are stored once, so the SINR of all 5600 user positions can be recomputed for any assignment of the 3 channels to the 14 APs. Simulated annealing (6000 moves) finds a plan that cuts the campus outage from **13.1 % to 9.0 %** with the same APs and spectrum.
+2. **Secrecy model.** For every position the secrecy capacity `C_s = [log2(1+γ_B) − log2(1+γ_E)]+` is evaluated against 400 random eavesdropper positions, giving a secrecy-outage probability (SOP), with and without artificial-noise (AN) superposition in Bob's null space (φ = 0.3). Three new columns (`sop`, `sop_an`, `rate_factor_dl_an`) are added to the rate table.
+3. **SAGE orchestrator** (`orchestrator_policies=SAGE`). Health tasks with SOP > 0.1 get AN for that task only; if AN is not enough they go to the cloud. Every other decision is PHY_AWARE.
+
+EdgeCloudSim, An-Najah campus, 3.5 GHz, 2 iterations (`results/sage/sage_table.json`):
+
+| Plan | Policy | Failed 1200 / 1600 / 2000 [%] | Exposed health tasks [%] |
+|---|---|---|---|
+| baseline | HYBRID_BASED | 12.61 / 12.52 / 11.17 | 28–39 |
+| baseline | PHY_AWARE | 3.80 / 7.35 / 8.71 | 20–27 |
+| baseline | SAGE | 3.59 / 6.13 / 8.81 | 0 |
+| optimised | HYBRID_BASED | 9.59 / 9.66 / 9.14 | 23–33 |
+| optimised | NETWORK_BASED | 4.86 / 6.35 / 8.10 | 15–23 |
+| optimised | PHY_AWARE | 1.98 / 3.60 / 5.50 | 17–27 |
+| optimised | **SAGE** | **2.35 / 3.85 / 5.37** | **0** |
+
+The channel plan alone removes 37–51 % of the PHY_AWARE failures. SAGE keeps the failure rate of PHY_AWARE (within the spread between iterations) and stops sending health results over links an eavesdropper could decode. The AN model assumes a multi-antenna AP; ray-tracing the AN null space itself is future work.
+
+Run it:
+```bash
+python sionna/twin_planning_security.py      # planning + SOP, writes rate_table_najah_3p5GHz_{base,opt}.csv
+# copy the tables to edgecloudsim/sionna/ (suffixes _base2 / _opt), then
+EXTRA="-Dsionna.tableSuffix=_opt" ./run_job_sage.sh SIONNA_NAJAH_FR1 SAGE 1 1200 2000 400 opt
+python sionna/parse_sage.py && python sionna/plot_sage.py
+```
+
 ## 📁 Structure
 ```
 sionna/          Python (Sionna 2.2.0)
