@@ -1,19 +1,11 @@
-# Wireless Networks Projects
+# wireless-networks-projects
 
-**Student:** Abdalrheem Hasan Mohammad Salah · **Supervisor:** Dr. Jehad M. Hamamreh (WISLAB)
-**Computer Science Department, An-Najah National University**
+To submit your project to this repository, you need to do the following:
 
-| Project | What it does | Folder |
-|---|---|---|
-| **Sionna-in-the-Loop Edge Computing** | Adds a ray-traced 5G physical layer (NVIDIA Sionna 2.2.0) to EdgeCloudSim and proposes the `PHY_AWARE` offloading policy. Two digital twins: a city centre and the An-Najah New Campus. | [`Sionna-PHY-Aware-MEC/`](Sionna-PHY-Aware-MEC/) |
+1- Fork this Repo: The external user visits this repository on GitHub and clicks the Fork button to create a copy of it under their own account.
 
-The earlier `HYBRID_BASED` policy that `PHY_AWARE` extends is included as policy 4 of
-[`SampleEdgeOrchestrator.java`](Sionna-PHY-Aware-MEC/edgecloudsim/SampleEdgeOrchestrator.java).
+2- Upload the File: In their forked version, they click Add file -> Upload files, drop their file in, and commit the changes.
 
-* IEEE-style report (PDF): [`Sionna-PHY-Aware-MEC/report/Sionna_PHY_Aware_MEC_Report.pdf`](Sionna-PHY-Aware-MEC/report/Sionna_PHY_Aware_MEC_Report.pdf)
-* Colab notebook (Run all): [`Sionna-PHY-Aware-MEC/sionna/Sionna_MEC_Colab.ipynb`](Sionna-PHY-Aware-MEC/sionna/Sionna_MEC_Colab.ipynb)
-* What changed in the November 2026 review: [`CHANGES.md`](CHANGES.md)
+3- Submit a Pull Request (PR): The user clicks the Pull requests tab in the original repository and submits a new PR from their fork.
 
-## License
-GPL-3.0 (see [`LICENSE`](LICENSE)), the license of EdgeCloudSim, which the Java classes extend.
-Map data © OpenStreetMap contributors (ODbL).
+Note: The format of your project file should be in PDF and name of your submitted file should be containing your full name only.
