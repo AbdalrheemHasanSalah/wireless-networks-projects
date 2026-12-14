@@ -1,0 +1,96 @@
+\section{SAGE: Secrecy-Aware, Twin-Guided Edge Offloading}
+\label{sec:sage}
+The campus study left two open problems. The 12.8\% radio-outage area is now the main limit, and the open campus that causes the interference also lets an eavesdropper hear the downlink. Health-related task results are sensitive, yet no offloading policy so far checks confidentiality. Following the \mySINR{}-based physical-layer-security (\myPLS{}) branch of~\cite{hamamreh2019pls} and the signal-superposition principle of~\cite{kirik2023superposition,hamamreh2024hamux}, we use the same ray-traced twin for both problems and propose \textbf{SAGE} (Secrecy-Aware, twin-Guided Edge offloading). SAGE has two parts: a twin-guided frequency plan and a secrecy rule in the orchestrator that switches on artificial-noise (AN) superposition only when it is needed.
+
+\subsection{Twin-Guided Frequency Planning}
+Let $c_j\in\{0,1,2\}$ be the channel of \myAP{}~$j$ and $\mathcal{U}$ the 5600 user positions of the rate table, each attached to the \myAP{} $a_u$ of its \myECS{} location. With the per-\myAP{} path gains $g_j(\mathbf{p})$ stored from \mySionna{} \myRT{}, the downlink \mySINR{}~(\ref{eq:sinr}) of every user can be re-evaluated for any plan $\mathbf{c}$ in microseconds, without a new ray trace. We solve
+\begin{equation}
+\label{eq:plan}
+\min_{\mathbf{c}\in\{0,1,2\}^{14}} \; \frac{1}{|\mathcal{U}|}\sum_{u\in\mathcal{U}} \mathbb{1}\big\{\mygam_{\mydl,u}(\mathbf{c})<\mygam_{\min} \,\vee\, \mygam_{\myul,u}<\mygam_{\min}\big\}
+\end{equation}
+by simulated annealing (6000 single-\myAP{} channel moves, linear cooling) over the $3^{14}\approx4.8\times10^6$ plans. The baseline plan $c_j=j \bmod 3$ gives 13.1\% outage. The twin-optimised plan gives \textbf{9.0\%}, a 31\% reduction, with the same spectrum and the same \myAP{}s (Fig.~\ref{fig:plan}). The objective counts outage only, so the median downlink \mySINR{} drops from 15.1 to 11.7~dB: the plan trades peak quality for coverage, which is the right trade for offloading.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{Figures/plan_maps.pdf}
+\caption{Twin-guided frequency planning on the An-Najah campus (3.5~GHz). Triangle colours are the three channels. Left: reuse-3 by index. Right: plan found by simulated annealing on the ray-traced path gains.}
+\label{fig:plan}
+\end{figure*}
+
+\subsection{Secrecy Model and Artificial-Noise Superposition}
+A passive eavesdropper (Eve) stands at an unknown outdoor position $\mathbf{e}$ on campus; we draw 400 positions uniformly from the outdoor pixels of the twin. For user $u$ (Bob) at $\mathbf{p}_u$, served by \myAP{} $a$ with transmit power $P$, a share $\phi$ of the power is spent on AN. AN is radiated in the null space of Bob's channel, which needs at least two antennas at the \myAP{}. The two \mySINR{}s are
+\begin{align}
+\mygam_B &= \frac{(1-\phi)P g_a(\mathbf{p}_u)}{I(\mathbf{p}_u)+N}, \label{eq:gb}\\
+\mygam_E &= \frac{(1-\phi)P g_a(\mathbf{e})}{\phi P g_a(\mathbf{e}) + I(\mathbf{e}) + N}, \label{eq:ge}
+\end{align}
+where $I(\cdot)$ is the co-channel interference of the current plan. The secrecy capacity and the secrecy-outage probability (SOP) for a target secrecy rate $R_s$ are
+\begin{align}
+C_s(u,\mathbf{e}) &= \big[\log_2(1+\mygam_B)-\log_2(1+\mygam_E)\big]^+, \label{eq:cs}\\
+\mathrm{SOP}_u &= \Pr_{\mathbf{e}}\{C_s(u,\mathbf{e})<R_s\}. \label{eq:sop}
+\end{align}
+The SOP of every user, with and without AN, and Bob's reduced downlink rate with AN (through \mySionna{} \mySYS{} at $\mygam_B$) are added as three new columns of the rate table.
+
+With $R_s=1$~bit/s/Hz and no AN, the mean SOP on campus is 17.1\%, and only 59\% of the positions meet $\mathrm{SOP}\le 10\%$ (Fig.~\ref{fig:secmap}). High SOP is concentrated in a few cells and in the outage areas, where Bob's own link is weak. AN superposition with $\phi=0.3$ raises the share of secure users to 74\% (to 83\% for $R_s=0.5$) at a cost of 8.5\% of Bob's capacity (Fig.~\ref{fig:an}). Among users that are not in radio outage, on-demand AN increases the share of secure links from 65\% to 81\% with the twin-optimised plan and from 61\% to 92\% with the baseline plan. The optimised plan reuses channels more aggressively, so AN alone helps less there.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{Figures/secrecy_maps.pdf}
+\caption{Downlink secrecy-outage probability of every campus user position ($R_s=1$~bit/s/Hz, 400 random eavesdropper positions, optimised plan). Left: without AN. Right: AN superposition with $\phi=0.3$.}
+\label{fig:secmap}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{Figures/an_tradeoff.pdf}
+\caption{Security--rate trade-off of AN superposition: share of positions with SOP $\le$ 10\% (left axis) and loss of Bob's capacity (right axis).}
+\label{fig:an}
+\end{figure}
+
+\subsection{The SAGE Orchestrator}
+SAGE keeps the three \myPHYA{} rules and adds a fourth for sensitive tasks (the \myECS{} health application):
+\begin{enumerate}[leftmargin=*]
+\item if $\mathrm{SOP}_u\le\varepsilon$ ($\varepsilon=0.1$), the task is handled as in \myPHYA{};
+\item else, if $\mathrm{SOP}^{\mathrm{AN}}_u\le\varepsilon$, AN superposition is switched on \emph{for this task only}. The network model then uses Bob's reduced downlink rate, and the task is handled as in \myPHYA{};
+\item else, the task is sent to the cloud over the wired backhaul, which we assume to be protected by upper-layer security.
+\end{enumerate}
+For every policy we also log how many health tasks reach the edge over a link with $\mathrm{SOP}>\varepsilon$; we call these \emph{exposed} tasks.
+
+\subsection{Evaluation in \myECS{}}
+We repeat the campus experiment of Section~\ref{sec:najah} (3.5~GHz, 1200--2000 devices, two iterations per point) with the baseline and the twin-optimised channel plan. Table~\ref{tab:sage} and Fig.~\ref{fig:sageecs} give the results.
+
+\emph{Planning.} With the same orchestrator, the optimised plan lowers the failure rate of \myPHYA{} from 3.80/7.35/8.71\% to 1.98/3.60/5.50\% (37--51\% fewer failures), and that of \myHYB{} from 12.6/12.5/11.2\% to 9.6/9.7/9.1\%. Fewer users in outage means fewer tasks forced onto the \myWAN{}, so radio planning also relieves the backhaul bottleneck found in Section~\ref{sec:najah}.
+
+\emph{Security.} Every radio-aware policy that ignores secrecy sends a large share of the health tasks over exposed links: 17--27\% for \myPHYA{}, and even more for \myHYB{}. SAGE brings this share to \textbf{practically zero} (at most 0.001\%, a single task in one run). It protects 10--13\% of the health tasks with AN and keeps them at the edge, and sends the remaining exposed ones to the cloud. The price is small: the failure rate of SAGE is 2.35/3.85/5.37\% against 1.98/3.60/5.50\% for \myPHYA{}, within the iteration-to-iteration spread, and the extra cloud traffic is 1--2 percentage points of all tasks. In short, confidentiality is obtained almost for free once the twin provides the SOP of every link.
+
+\begin{table}[t]
+\centering
+\caption{SAGE on the An-Najah campus: failed tasks and exposed health tasks (sent to the edge with SOP $>$ 0.1), mean of 2 iterations.}
+\label{tab:sage}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{Failed tasks [\%]} & \multicolumn{3}{c}{Exposed health tasks [\%]}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Policy & 1200 & 1600 & 2000 & 1200 & 1600 & 2000\\
+\midrule
+\multicolumn{7}{l}{\emph{Baseline plan}}\\
+\myHYB{} & 12.61 & 12.52 & 11.17 & 38.8 & 34.8 & 28.1\\
+\myPHYA{} & 3.80 & 7.35 & 8.71 & 27.4 & 26.5 & 20.3\\
+\textbf{SAGE} & 3.59 & 6.13 & 8.81 & 0.0 & 0.0 & 0.0\\
+\midrule
+\multicolumn{7}{l}{\emph{Optimised plan}}\\
+\myHYB{} & 9.59 & 9.66 & 9.14 & 33.1 & 30.4 & 22.7\\
+NETWORK & 4.86 & 6.35 & 8.10 & 15.0 & 20.1 & 23.1\\
+\myPHYA{} & 1.98 & 3.60 & 5.50 & 27.3 & 21.7 & 16.5\\
+\textbf{SAGE} & 2.35 & 3.85 & 5.37 & 0.0 & 0.0 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{Figures/sage_ecs.pdf}
+\caption{\myECS{} results with the optimised plan. Left: failed tasks (error bars: spread over iterations). Right: share of health tasks sent to the edge over a link with SOP $>$ 0.1.}
+\label{fig:sageecs}
+\end{figure}
+
